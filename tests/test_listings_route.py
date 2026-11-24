@@ -79,7 +79,7 @@ def test_filter_by_price_range(client):
     assert all(400000 <= row["price"] <= 530000 for row in res.json()["items"])
 
 def test_filter_by_price_range_invalid(client):
-    res = client.get("/listings", params={"minPrice": 50, "maxPrice": 60, **ALL})
+    res = client.get("/listings", params={"minPrice": 60, "maxPrice": 50, **ALL})
     assert res.status_code == 422
 
 
@@ -94,6 +94,20 @@ def test_filter_by_city(client):
     assert res.status_code == 200
     body = res.json()
     assert body["items"] and all(row["city"] == "Springfield" for row in body["items"])
+
+
+def test_filter_by_state(client):
+    res = client.get("/listings", params={"state": "VA", **ALL})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["items"] and all(row["state"] == "VA" for row in body["items"])
+
+
+def test_filter_by_zip(client):
+    res = client.get("/listings", params={"zip": "22150", **ALL})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["items"] and all(row["zip"] == "22150" for row in body["items"])
 
 
 def test_filter_by_keyword_matches_description(client):
