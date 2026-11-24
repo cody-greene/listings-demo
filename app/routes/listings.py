@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
@@ -38,6 +38,8 @@ def list_listings(
     page: int = Query(default=0, ge=0),
     session: Session = Depends(get_db),
 ):
+    if min_price is not None and max_price is not None and max_price < min_price:
+      raise HTTPException(status_code=422, detail="minPrice must be <= maxPrice")
     if target_budget:
         order_by = relevance_order(target_budget)
     else:

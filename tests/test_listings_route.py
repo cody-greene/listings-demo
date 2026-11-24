@@ -78,6 +78,10 @@ def test_filter_by_price_range(client):
     assert res.status_code == 200
     assert all(400000 <= row["price"] <= 530000 for row in res.json()["items"])
 
+def test_filter_by_price_range_invalid(client):
+    res = client.get("/listings", params={"minPrice": 50, "maxPrice": 60, **ALL})
+    assert res.status_code == 422
+
 
 def test_filter_by_min_bedrooms(client):
     res = client.get("/listings", params={"minBedrooms": 3, **ALL})
