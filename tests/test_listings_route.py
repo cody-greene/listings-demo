@@ -135,6 +135,7 @@ def test_pagination_default_limit_is_five(client):
     body = res.json()
     assert len(body["items"]) == 5
     assert body["total"] == len(SEEDED)
+    assert body["page"] == 0
 
 
 def test_pagination_pages_disjoint_and_cover_all(client):
@@ -142,9 +143,16 @@ def test_pagination_pages_disjoint_and_cover_all(client):
         client.get("/listings", params={"offset": off}).json()
         for off in (0, 5, 10, 15)
     ]
+    assert [page["page"] for page in pages] == [0, 1, 2, 3]
     assert [len(page["items"]) for page in pages] == [5, 5, 2, 0]
     ids = {row["source"] + row["id"] for page in pages for row in page["items"]}
     assert ids == {r["source"] + r["id"] for r in SEEDED}
+
+
+def test_pagination_page_derived_from_offset_and_limit(client):
+    res = client.get("/listings", params={"limit": 3, "offset": 9})
+    assert res.status_code == 200
+    assert res.json()["page"] == 3
 
 
 def test_total_is_independent_of_pagination(client):

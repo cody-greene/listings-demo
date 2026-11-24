@@ -34,4 +34,4 @@ def list_listings(
 
     total = session.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
     rows = session.execute(stmt.limit(limit).offset(offset)).scalars().all()
-    return ListingPage(items=rows, total=total)
+    return ListingPage(items=rows, total=total, page=offset // limit)

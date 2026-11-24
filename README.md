@@ -48,6 +48,6 @@ uv run uvicorn app.main:app --reload
 - `GET /listings` — fetch listings with optional filters:
   - `minPrice`, `maxPrice` (USD), `minBedrooms`, `city` (exact match), `q` (free-text keyword matched against `description`, case-insensitive).
   - Pagination: `limit` (default 5, ≥ 1) and `offset` (default 0); results are ordered by insertion for stable pages.
-  - Response is a page envelope: `{"items": [...], "total": N}` where `total` is the number of listings matching the filters, independent of pagination.
+  - Response is a page envelope: `{"items": [...], "total": N, "page": P}` where `total` is the number of listings matching the filters (independent of pagination) and `page` is the zero-based page index (`offset // limit`).
 
 Example: `GET /listings?city=Springfield&minPrice=450000&minBedrooms=2&q=fenced&offset=5`

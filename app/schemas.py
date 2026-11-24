@@ -28,3 +28,4 @@ class ListingOut(BaseModel):
 class ListingPage(BaseModel):
     items: list[ListingOut]
     total: int
+    page: int
