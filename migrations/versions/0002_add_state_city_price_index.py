@@ -1,4 +1,4 @@
-"""add city/state/price index
+"""add state/city/price index
 
 Revision ID: 0002
 Revises: 0001
@@ -19,11 +19,11 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     op.create_index(
-        'ix_listings_city_state_price',
+        'ix_listings_state_city_price',
         'listings',
-        ['city', 'state', 'price'],
+        ['state', 'city', 'price'],
     )
 
 
 def downgrade() -> None:
-    op.drop_index('ix_listings_city_state_price', table_name='listings')
+    op.drop_index('ix_listings_state_city_price', table_name='listings')
