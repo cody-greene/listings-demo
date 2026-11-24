@@ -6,10 +6,10 @@ from app.deps import get_db
 from app.models import Listing
 from app.schemas import ListingPage
 
-router = APIRouter(prefix="/listings", tags=["listings"])
+router = APIRouter(tags=["listings"])
 
 
-@router.get("", response_model=ListingPage)
+@router.get("/listings", response_model=ListingPage)
 def list_listings(
     min_price: float | None = Query(default=None, alias="minPrice", ge=0),
     max_price: float | None = Query(default=None, alias="maxPrice", ge=0),
