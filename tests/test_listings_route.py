@@ -41,63 +41,68 @@ def client() -> Generator[TestClient]:
 
 SEEDED: list[dict] = json.loads(DEFAULT_SEED_FILE.read_text(encoding="utf-8"))
 
+ALL = {"limit": len(SEEDED) + 10}
+
 
 def test_list_all_listings(client):
-    res = client.get("/listings")
+    res = client.get("/listings", params=ALL)
     assert res.status_code == 200
     body = res.json()
-    assert len(body) == len(SEEDED)
-    assert {row["id"] for row in body} == {r["id"] for r in SEEDED}
-    first = body[0]
+    assert body["total"] == len(SEEDED)
+    assert len(body["items"]) == len(SEEDED)
+    assert {row["id"] for row in body["items"]} == {r["id"] for r in SEEDED}
+    first = body["items"][0]
     assert set(first) == set(SEEDED[0])
     assert isinstance(first["listedDate"], str)
 
 
 def test_filter_by_min_price(client):
-    res = client.get("/listings", params={"minPrice": 500000})
+    res = client.get("/listings", params={"minPrice": 500000, **ALL})
     assert res.status_code == 200
-    for row in res.json():
+    body = res.json()
+    for row in body["items"]:
         assert row["price"] >= 500000
-    assert len(res.json()) == sum(1 for r in SEEDED if r["price"] >= 500000)
+    assert len(body["items"]) == sum(1 for r in SEEDED if r["price"] >= 500000)
 
 
 def test_filter_by_max_price(client):
-    res = client.get("/listings", params={"maxPrice": 450000})
+    res = client.get("/listings", params={"maxPrice": 450000, **ALL})
     assert res.status_code == 200
-    assert len(res.json()) == sum(1 for r in SEEDED if r["price"] <= 450000)
+    body = res.json()
+    assert len(body["items"]) == sum(1 for r in SEEDED if r["price"] <= 450000)
 
 
 def test_filter_by_price_range(client):
-    res = client.get("/listings", params={"minPrice": 400000, "maxPrice": 530000})
+    res = client.get("/listings", params={"minPrice": 400000, "maxPrice": 530000, **ALL})
     assert res.status_code == 200
-    assert all(400000 <= row["price"] <= 530000 for row in res.json())
+    assert all(400000 <= row["price"] <= 530000 for row in res.json()["items"])
 
 
 def test_filter_by_min_bedrooms(client):
-    res = client.get("/listings", params={"minBedrooms": 3})
+    res = client.get("/listings", params={"minBedrooms": 3, **ALL})
     assert res.status_code == 200
-    assert all(row["bedrooms"] >= 3 for row in res.json())
+    assert all(row["bedrooms"] >= 3 for row in res.json()["items"])
 
 
 def test_filter_by_city(client):
-    res = client.get("/listings", params={"city": "Springfield"})
+    res = client.get("/listings", params={"city": "Springfield", **ALL})
     assert res.status_code == 200
     body = res.json()
-    assert body and all(row["city"] == "Springfield" for row in body)
+    assert body["items"] and all(row["city"] == "Springfield" for row in body["items"])
 
 
 def test_filter_by_keyword_matches_description(client):
-    res = client.get("/listings", params={"q": "fenced"})
+    res = client.get("/listings", params={"q": "fenced", **ALL})
     assert res.status_code == 200
     body = res.json()
-    assert body
-    assert all("fenced" in row["description"].lower() for row in body)
+    assert body["items"]
+    assert all("fenced" in row["description"].lower() for row in body["items"])
 
 
 def test_keyword_filter_is_case_insensitive(client):
-    res = client.get("/listings", params={"q": "FENCED"})
-    assert res.status_code == 200
-    assert res.json() == client.get("/listings", params={"q": "fenced"}).json()
+    upper = client.get("/listings", params={"q": "FENCED", **ALL}).json()
+    lower = client.get("/listings", params={"q": "fenced", **ALL}).json()
+    assert upper == lower
 
 
 def test_combined_filters(client):
@@ -108,10 +113,10 @@ def test_combined_filters(client):
     ]
     res = client.get(
         "/listings",
-        params={"city": "Springfield", "minPrice": 450000, "minBedrooms": 2},
+        params={"city": "Springfield", "minPrice": 450000, "minBedrooms": 2, **ALL},
     )
     assert res.status_code == 200
-    assert {(row["id"], row["source"]) for row in res.json()} == {
+    assert {(row["id"], row["source"]) for row in res.json()["items"]} == {
         (r["id"], r["source"]) for r in expected
     }
 
@@ -119,4 +124,59 @@ def test_combined_filters(client):
 def test_filters_can_combine_to_empty_result(client):
     res = client.get("/listings", params={"maxPrice": 1})
     assert res.status_code == 200
-    assert res.json() == []
+    body = res.json()
+    assert body["items"] == []
+    assert body["total"] == 0
+
+
+def test_pagination_default_limit_is_five(client):
+    res = client.get("/listings")
+    assert res.status_code == 200
+    body = res.json()
+    assert len(body["items"]) == 5
+    assert body["total"] == len(SEEDED)
+
+
+def test_pagination_pages_disjoint_and_cover_all(client):
+    pages = [
+        client.get("/listings", params={"offset": off}).json()
+        for off in (0, 5, 10, 15)
+    ]
+    assert [len(page["items"]) for page in pages] == [5, 5, 2, 0]
+    ids = {row["source"] + row["id"] for page in pages for row in page["items"]}
+    assert ids == {r["source"] + r["id"] for r in SEEDED}
+
+
+def test_total_is_independent_of_pagination(client):
+    resp_by_1 = client.get("/listings", params={"limit": 1}).json()
+    resp_all = client.get("/listings", params=ALL).json()
+    assert resp_by_1["total"] == resp_all["total"] == len(SEEDED)
+
+
+def test_pagination_pages_are_stable(client):
+    page1 = client.get("/listings").json()
+    again = client.get("/listings").json()
+    assert page1 == again
+
+
+def test_pagination_offset_combines_with_filters(client):
+    expected_count = sum(1 for r in SEEDED if r["city"] == "Springfield")
+    res = client.get("/listings", params={"city": "Springfield", "limit": 2, "offset": 1})
+    assert res.status_code == 200
+    body = res.json()
+    assert len(body["items"]) == min(2, expected_count - 1)
+    assert body["total"] == expected_count
+
+
+def test_pagination_offset_beyond_total_returns_empty(client):
+    res = client.get("/listings", params={"offset": len(SEEDED) + 100})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["items"] == []
+    assert body["total"] == len(SEEDED)
+
+
+def test_pagination_limit_and_offset_validation(client):
+    assert client.get("/listings", params={"limit": 0}).status_code == 422
+    assert client.get("/listings", params={"limit": -1}).status_code == 422
+    assert client.get("/listings", params={"offset": -1}).status_code == 422
