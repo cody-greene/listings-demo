@@ -7,6 +7,8 @@ export const fetchListings = createAsyncThunk(
     if (filters.targetBudget) params.set("targetBudget", filters.targetBudget);
     if (filters.minPrice) params.set("minPrice", filters.minPrice);
     if (filters.maxPrice) params.set("maxPrice", filters.maxPrice);
+    if (filters.minBeds) params.set("minBedrooms", filters.minBeds);
+    if (filters.minBaths) params.set("minBathrooms", filters.minBaths);
     if (filters.city) params.set("city", filters.city);
     if (filters.state) params.set("state", filters.state);
     if (filters.zip) params.set("zip", filters.zip);

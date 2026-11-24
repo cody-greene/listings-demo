@@ -31,6 +31,7 @@ def list_listings(
     min_price: float | None = Query(default=None, alias="minPrice", ge=0),
     max_price: float | None = Query(default=None, alias="maxPrice", ge=0),
     min_bedrooms: int | None = Query(default=None, alias="minBedrooms", ge=0),
+    min_bathrooms: float | None = Query(default=None, alias="minBathrooms", ge=0),
     city: str | None = Query(default=None),
     state: str | None = Query(default=None),
     zip_code: str | None = Query(default=None, alias="zip"),
@@ -53,6 +54,8 @@ def list_listings(
         stmt = stmt.where(Listing.price <= max_price)
     if min_bedrooms is not None:
         stmt = stmt.where(Listing.bedrooms >= min_bedrooms)
+    if min_bathrooms is not None:
+        stmt = stmt.where(Listing.bathrooms >= min_bathrooms)
     if city is not None:
         stmt = stmt.where(Listing.city == city)
     if state is not None:

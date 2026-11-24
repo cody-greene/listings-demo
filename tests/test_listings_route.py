@@ -89,6 +89,15 @@ def test_filter_by_min_bedrooms(client):
     assert all(row["bedrooms"] >= 3 for row in res.json()["items"])
 
 
+def test_filter_by_min_bathrooms(client):
+    res = client.get("/api/listings", params={"minBathrooms": 2.5, **ALL})
+    assert res.status_code == 200
+    body = res.json()
+    for row in body["items"]:
+        assert row["bathrooms"] >= 2.5
+    assert len(body["items"]) == sum(1 for r in SEEDED if r["bathrooms"] >= 2.5)
+
+
 def test_filter_by_city(client):
     res = client.get("/api/listings", params={"city": "Springfield", **ALL})
     assert res.status_code == 200
