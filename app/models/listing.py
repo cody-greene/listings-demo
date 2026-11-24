@@ -18,6 +18,7 @@ class Listing(Base):
     __table_args__ = (
         UniqueConstraint("source", "id"),
         Index("ix_listings_state_city_price", "state", "city", "price"),
+        Index("ix_listings_price", "price"),
     )
 
     pk: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
