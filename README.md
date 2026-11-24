@@ -50,6 +50,7 @@ uv run uvicorn app.main:app --reload
   - Pagination: `count` (default 5, ≥ 1) and `page` (zero-based, default 0); results are ordered by most recent `listedDate` first (ties broken by insertion) for stable pages.
   - `targetBudget` (USD, > 0) — a soft ranking signal, not a filter: no results are excluded, but rows are reordered by relevance, scoring budget fit (80%) — closeness of `price` to `targetBudget` — plus recency (20%) — how recent `listedDate` is relative to the newest and oldest listings. Ordered most recent first again when `targetBudget` is omitted.
   - `state` (exact match) and `zip` (exact match).
+  - With `targetBudget`, each item also carries a `relevance` score in `[0, 1]` — the same signal used for ranking, rendered as "N% match" in the frontend. Absent from the response otherwise.
   - Response is a page envelope: `{"items": [...], "total": N, "page": P}` where `total` is the number of listings matching the filters (independent of pagination) and `page` echoes the requested page index.
 
 Example: `GET /api/listings?city=Springfield&minPrice=450000&minBedrooms=2&q=fenced&page=1`

@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, Query, HTTPException
-from sqlalchemy import case, func, select
+from sqlalchemy import Select, case, func, select
 from sqlalchemy.orm import Session
 
 from app.deps import get_db
 from app.models import Listing
-from app.schemas import ListingPage
+from app.schemas import ListingOut, ListingPage
 
 router = APIRouter(tags=["listings"])
 
@@ -12,7 +12,7 @@ BUDGET_WEIGHT = 0.8
 RECENCY_WEIGHT = 0.2
 
 
-def relevance_order(target_budget: float):
+def relevance_expr(target_budget: float):
     budget_fit = func.max(
         0.0, 1.0 - func.abs(Listing.price - target_budget) / target_budget
     )
@@ -23,10 +23,10 @@ def relevance_order(target_budget: float):
         (span == 0, 1.0),
         else_=(func.julianday(Listing.listed_date) - oldest) / span,
     )
-    return (BUDGET_WEIGHT * budget_fit + RECENCY_WEIGHT * recency).desc(), Listing.pk
+    return BUDGET_WEIGHT * budget_fit + RECENCY_WEIGHT * recency
 
 
-@router.get("/listings", response_model=ListingPage)
+@router.get("/listings", response_model=ListingPage, response_model_exclude_none=True)
 def list_listings(
     min_price: float | None = Query(default=None, alias="minPrice", ge=0),
     max_price: float | None = Query(default=None, alias="maxPrice", ge=0),
@@ -44,10 +44,12 @@ def list_listings(
     if min_price is not None and max_price is not None and max_price < min_price:
       raise HTTPException(status_code=422, detail="minPrice must be <= maxPrice")
     if target_budget:
-        order_by = relevance_order(target_budget)
+        score = relevance_expr(target_budget)
+        stmt: Select = select(Listing, score.label("relevance")).order_by(
+            score.desc(), Listing.pk
+        )
     else:
-        order_by = (Listing.listed_date.desc(), Listing.pk)
-    stmt = select(Listing).order_by(*order_by)
+        stmt = select(Listing).order_by(Listing.listed_date.desc(), Listing.pk)
     if min_price is not None:
         stmt = stmt.where(Listing.price >= min_price)
     if max_price is not None:
@@ -66,5 +68,11 @@ def list_listings(
         stmt = stmt.where(Listing.description.ilike(f"%{keyword}%"))
 
     total = session.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
-    rows = session.execute(stmt.limit(count).offset(page * count)).scalars().all()
-    return ListingPage(items=rows, total=total, page=page)
+    rows = session.execute(stmt.limit(count).offset(page * count)).all()
+    items = []
+    for row in rows:
+        out = ListingOut.model_validate(row[0])
+        if len(row) > 1:
+            out.relevance = row[1]
+        items.append(out)
+    return ListingPage(items=items, total=total, page=page)

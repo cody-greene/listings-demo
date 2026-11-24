@@ -315,3 +315,38 @@ def test_default_order_is_most_recent_first(client):
 def test_target_budget_validation(client):
     assert client.get("/api/listings", params={"targetBudget": 0}).status_code == 422
     assert client.get("/api/listings", params={"targetBudget": -1}).status_code == 422
+
+
+def test_target_budget_includes_relevance_score(client):
+    res = client.get("/api/listings", params={"targetBudget": 450000, **ALL})
+    assert res.status_code == 200
+    items = res.json()["items"]
+    scores = [row["relevance"] for row in items]
+    assert all(score is not None for score in scores)
+    assert all(0.0 <= score <= 1.0 for score in scores)
+    assert scores == sorted(scores, reverse=True)
+
+
+def test_relevance_score_matches_expected_formula(client):
+    budget = 450000
+    julians = [
+        (date.fromisoformat(r["listedDate"]) - date(1858, 11, 17)).days + 0.5
+        for r in SEEDED
+    ]
+    newest, oldest = max(julians), min(julians)
+    span = newest - oldest
+    res = client.get("/api/listings", params={"targetBudget": budget, **ALL}).json()
+    for row in res["items"]:
+        source = next(r for r in SEEDED if (r["source"], r["id"]) == (row["source"], row["id"]))
+        julian = (date.fromisoformat(source["listedDate"]) - date(1858, 11, 17)).days + 0.5
+        budget_fit = max(0.0, 1.0 - abs(source["price"] - budget) / budget)
+        recency = 1.0 if span == 0 else (julian - oldest) / span
+        assert row["relevance"] == pytest.approx(
+            BUDGET_WEIGHT * budget_fit + RECENCY_WEIGHT * recency
+        )
+
+
+def test_no_relevance_score_without_target_budget(client):
+    res = client.get("/api/listings", params=ALL)
+    assert res.status_code == 200
+    assert all("relevance" not in row for row in res.json()["items"])

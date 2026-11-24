@@ -95,9 +95,13 @@ function ListingCard({ listing }) {
       </div>
       <div>
         {formatPrice(listing.price)} &middot; {listing.bedrooms} bd / {listing.bathrooms} ba &middot;{" "}
-        {listing.sqft.toLocaleString("en-US")} sqft &middot; listed {humanizeListedDate(listing.listedDate)}
+        {listing.sqft.toLocaleString("en-US")} sqft
       </div>
       <div>{listing.description}</div>
+      <div>
+        Listed {humanizeListedDate(listing.listedDate)}
+        {listing.relevance != null && `. ${Math.round(listing.relevance * 100)}% match`}
+      </div>
     </li>
   );
 }
