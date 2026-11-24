@@ -41,7 +41,7 @@ def client() -> Generator[TestClient]:
 
 SEEDED: list[dict] = json.loads(DEFAULT_SEED_FILE.read_text(encoding="utf-8"))
 
-ALL = {"limit": len(SEEDED) + 10}
+ALL = {"count": len(SEEDED) + 10}
 
 
 def test_list_all_listings(client):
@@ -129,7 +129,7 @@ def test_filters_can_combine_to_empty_result(client):
     assert body["total"] == 0
 
 
-def test_pagination_default_limit_is_five(client):
+def test_pagination_default_count_is_five(client):
     res = client.get("/listings")
     assert res.status_code == 200
     body = res.json()
@@ -140,8 +140,8 @@ def test_pagination_default_limit_is_five(client):
 
 def test_pagination_pages_disjoint_and_cover_all(client):
     pages = [
-        client.get("/listings", params={"offset": off}).json()
-        for off in (0, 5, 10, 15)
+        client.get("/listings", params={"page": num}).json()
+        for num in (0, 1, 2, 3)
     ]
     assert [page["page"] for page in pages] == [0, 1, 2, 3]
     assert [len(page["items"]) for page in pages] == [5, 5, 2, 0]
@@ -149,16 +149,27 @@ def test_pagination_pages_disjoint_and_cover_all(client):
     assert ids == {r["source"] + r["id"] for r in SEEDED}
 
 
-def test_pagination_page_derived_from_offset_and_limit(client):
-    res = client.get("/listings", params={"limit": 3, "offset": 9})
+def test_pagination_page_selects_page_count_items(client):
+    res = client.get("/listings", params={"count": 3, "page": 3})
     assert res.status_code == 200
-    assert res.json()["page"] == 3
+    body = res.json()
+    assert body["page"] == 3
+    assert len(body["items"]) == 3
 
 
 def test_total_is_independent_of_pagination(client):
-    resp_by_1 = client.get("/listings", params={"limit": 1}).json()
+    resp_by_1 = client.get("/listings", params={"count": 1}).json()
     resp_all = client.get("/listings", params=ALL).json()
     assert resp_by_1["total"] == resp_all["total"] == len(SEEDED)
+
+
+def test_pagination_page_beyond_total_returns_empty(client):
+    res = client.get("/listings", params={"page": 10})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["items"] == []
+    assert body["total"] == len(SEEDED)
+    assert body["page"] == 10
 
 
 def test_pagination_pages_are_stable(client):
@@ -167,24 +178,17 @@ def test_pagination_pages_are_stable(client):
     assert page1 == again
 
 
-def test_pagination_offset_combines_with_filters(client):
+def test_pagination_combines_with_filters(client):
     expected_count = sum(1 for r in SEEDED if r["city"] == "Springfield")
-    res = client.get("/listings", params={"city": "Springfield", "limit": 2, "offset": 1})
+    res = client.get("/listings", params={"city": "Springfield", "count": 2, "page": 1})
     assert res.status_code == 200
     body = res.json()
     assert len(body["items"]) == min(2, expected_count - 1)
     assert body["total"] == expected_count
+    assert body["page"] == 1
 
 
-def test_pagination_offset_beyond_total_returns_empty(client):
-    res = client.get("/listings", params={"offset": len(SEEDED) + 100})
-    assert res.status_code == 200
-    body = res.json()
-    assert body["items"] == []
-    assert body["total"] == len(SEEDED)
-
-
-def test_pagination_limit_and_offset_validation(client):
-    assert client.get("/listings", params={"limit": 0}).status_code == 422
-    assert client.get("/listings", params={"limit": -1}).status_code == 422
-    assert client.get("/listings", params={"offset": -1}).status_code == 422
+def test_pagination_count_and_page_validation(client):
+    assert client.get("/listings", params={"count": 0}).status_code == 422
+    assert client.get("/listings", params={"count": -1}).status_code == 422
+    assert client.get("/listings", params={"page": -1}).status_code == 422

@@ -16,8 +16,8 @@ def list_listings(
     min_bedrooms: int | None = Query(default=None, alias="minBedrooms", ge=0),
     city: str | None = Query(default=None),
     keyword: str | None = Query(default=None, alias="q", min_length=1),
-    limit: int = Query(default=5, ge=1),
-    offset: int | None = Query(default=0, ge=0),
+    count: int = Query(default=5, ge=1),
+    page: int = Query(default=0, ge=0),
     session: Session = Depends(get_db),
 ):
     stmt = select(Listing).order_by(Listing.pk)
@@ -33,5 +33,5 @@ def list_listings(
         stmt = stmt.where(Listing.description.ilike(f"%{keyword}%"))
 
     total = session.execute(select(func.count()).select_from(stmt.subquery())).scalar_one()
-    rows = session.execute(stmt.limit(limit).offset(offset)).scalars().all()
-    return ListingPage(items=rows, total=total, page=offset // limit)
+    rows = session.execute(stmt.limit(count).offset(page * count)).scalars().all()
+    return ListingPage(items=rows, total=total, page=page)
