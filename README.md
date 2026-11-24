@@ -22,3 +22,30 @@ uv run pytest
 - `listed_date` is stored as a `DATE` (JSON samples use ISO `YYYY-MM-DD` strings).
 - `status` is an enum: `active` | `pending` | `sold`.
 - `price` uses `NUMERIC(12, 2)` (USD list price).
+
+## Migrations
+
+`migrations/migrate.py` creates the schema from the SQLAlchemy model metadata. It is idempotent and safe to run repeatedly.
+
+```bash
+uv run python -m migrations.migrate
+```
+
+## Seed data
+
+`seed/sample_listings.json` holds the MLS feed samples and `scripts/seed_db.py` loads them into the database. Rows are matched on `(source, id)`: existing records are updated in place, the rest are inserted.
+
+```bash
+uv run python -m scripts.seed_db
+```
+
+## API
+
+```bash
+uv run uvicorn app.main:app --reload
+```
+
+- `GET /listings` — fetch listings with optional filters:
+  - `minPrice`, `maxPrice` (USD), `minBedrooms`, `city` (exact match), `q` (free-text keyword matched against `description`, case-insensitive).
+
+Example: `GET /listings?city=Springfield&minPrice=450000&minBedrooms=2&q=fenced`
