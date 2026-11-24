@@ -23,6 +23,7 @@ class ListingOut(BaseModel):
     listed_date: datetime.date = Field(serialization_alias="listedDate")
     status: ListingStatus
     description: str
+    relevance: float | None = None
 
 
 class ListingPage(BaseModel):
