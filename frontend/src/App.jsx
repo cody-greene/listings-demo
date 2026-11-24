@@ -99,8 +99,8 @@ function ListingCard({ listing }) {
       </div>
       <div>{listing.description}</div>
       <div>
-        Listed {humanizeListedDate(listing.listedDate)}
-        {listing.relevance != null && `. ${Math.round(listing.relevance * 100)}% match`}
+        <small>Listed {humanizeListedDate(listing.listedDate)}</small>
+        <small>{listing.relevance != null && `. ${Math.round(listing.relevance * 100)}% match`}</small>
       </div>
     </li>
   );

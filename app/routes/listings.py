@@ -8,8 +8,8 @@ from app.schemas import ListingOut, ListingPage
 
 router = APIRouter(tags=["listings"])
 
-BUDGET_WEIGHT = 0.8
-RECENCY_WEIGHT = 0.2
+BUDGET_WEIGHT = 0.80
+RECENCY_WEIGHT = 0.20
 
 
 def relevance_expr(target_budget: float):

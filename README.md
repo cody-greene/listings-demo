@@ -67,3 +67,6 @@ npm run build    # outputs frontend/dist
 ```
 
 `frontend/dist` is build output and gitignored. After `npm run build`, the API serves the built app at `/` — `app/main.py` mounts `frontend/dist` as static files when it exists, so one `uv run uvicorn app.main:app` serves both the app and the API.
+
+## About the targetBudget filter
+See `relevance_expr() ` in app/routes/listings.py; This sort of search tool should, in my opinion, display results on a best effort basis. So targetBudget is used to rank/sort listings, rather than provide a hard cutoff like min/max price. I also want to combine this with the default ordering (descending listed_date) so I went with a 80-20 rather arbitrarily. If recency has too much weight then your target budget starts to look like a pointless filter.
