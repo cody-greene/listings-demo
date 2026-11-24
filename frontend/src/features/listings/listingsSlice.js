@@ -12,7 +12,7 @@ export const fetchListings = createAsyncThunk(
     if (filters.zip) params.set("zip", filters.zip);
     params.set("page", String(page));
     params.set("count", String(count));
-    const res = await fetch(`/listings?${params.toString()}`);
+    const res = await fetch(`/api/listings?${params.toString()}`);
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       throw new Error(body.detail || `Request failed: ${res.status}`);
