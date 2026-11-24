@@ -1,5 +1,8 @@
 import datetime
 
+import pytest
+from sqlalchemy.exc import IntegrityError
+
 from app.db import make_engine, make_session
 from app.models import Listing, ListingStatus
 
@@ -48,6 +51,7 @@ def test_listing_roundtrip_with_sample_record():
         session.commit()
 
         row = session.query(Listing).filter_by(id="A1", source="MLS_A").one()
+        assert row.pk == 1
         assert row.city == "Springfield"
         assert row.price == 450000
         assert row.bathrooms == 1.5
@@ -55,14 +59,33 @@ def test_listing_roundtrip_with_sample_record():
         assert row.status is ListingStatus.ACTIVE
 
 
-def test_composite_primary_key_allows_same_id_from_different_sources():
+def test_unique_constraint_allows_same_id_from_different_sources():
     engine = make_engine("sqlite:///:memory:")
     Listing.__table__.create(engine)
     with make_session(engine) as session:
         session.add(Listing(**{**_as_kwargs(SAMPLE), "source": "MLS_A"}))
         session.add(Listing(**{**_as_kwargs(SAMPLE), "source": "MLS_B"}))
         session.commit()
-        assert session.query(Listing).count() == 2
+        rows = session.query(Listing).order_by(Listing.pk).all()
+        assert [row.pk for row in rows] == [1, 2]
+        assert [(row.source, row.id) for row in rows] == [
+            ("MLS_A", "A1"),
+            ("MLS_B", "A1"),
+        ]
+
+
+def test_unique_constraint_rejects_duplicate_source_and_id():
+    engine = make_engine("sqlite:///:memory:")
+    Listing.__table__.create(engine)
+    with make_session(engine) as session:
+        session.add(Listing(**_as_kwargs(SAMPLE)))
+        session.add(Listing(**_as_kwargs(SAMPLE)))
+        try:
+            session.commit()
+        except IntegrityError:
+            session.rollback()
+        else:
+            pytest.fail("duplicate (source, id) should violate the unique constraint")
 
 
 def _as_kwargs(record: dict) -> dict:

@@ -18,7 +18,7 @@ uv run pytest
 
 `app/models/listing.py` defines `Listing`, modeled after the MLS sample feeds:
 
-- Composite primary key `(source, id)` — `id` is only unique within a source feed.
+- Surrogate primary key `pk` (sequential integer) with a unique constraint on `(source, id)` — `id` is only unique within a source feed.
 - `listed_date` is stored as a `DATE` (JSON samples use ISO `YYYY-MM-DD` strings).
 - `status` is an enum: `active` | `pending` | `sold`.
 - `price` uses `NUMERIC(12, 2)` (USD list price).
