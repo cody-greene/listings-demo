@@ -1,7 +1,7 @@
 import datetime
 import enum
 
-from sqlalchemy import Date, DateTime, Enum, Numeric, String, UniqueConstraint, func
+from sqlalchemy import Date, DateTime, Enum, Index, Numeric, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -15,7 +15,11 @@ class ListingStatus(str, enum.Enum):
 
 class Listing(Base):
     __tablename__ = "listings"
-    __table_args__ = (UniqueConstraint("source", "id"),)
+    __table_args__ = (
+        UniqueConstraint("source", "id"),
+        Index("ix_listings_state_city_price", "state", "city", "price"),
+        Index("ix_listings_price", "price"),
+    )
 
     pk: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     id: Mapped[str] = mapped_column(String, nullable=False)
