@@ -277,12 +277,12 @@ def test_target_budget_combines_with_other_filters(client):
     assert all(row["city"] == "Springfield" for row in body["items"])
 
 
-def test_without_target_budget_default_order_is_unchanged(client):
+def test_default_order_is_most_recent_first(client):
     res = client.get("/listings", params=ALL)
     body = res.json()
-    assert [(row["source"], row["id"]) for row in body["items"]] == [
-        (r["source"], r["id"]) for r in SEEDED
-    ]
+    assert [row["listedDate"] for row in body["items"]] == sorted(
+        (r["listedDate"] for r in SEEDED), reverse=True
+    )
 
 
 def test_target_budget_validation(client):

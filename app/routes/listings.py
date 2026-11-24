@@ -38,7 +38,10 @@ def list_listings(
     page: int = Query(default=0, ge=0),
     session: Session = Depends(get_db),
 ):
-    order_by = relevance_order(target_budget) if target_budget else (Listing.pk,)
+    if target_budget:
+        order_by = relevance_order(target_budget)
+    else:
+        order_by = (Listing.listed_date.desc(), Listing.pk)
     stmt = select(Listing).order_by(*order_by)
     if min_price is not None:
         stmt = stmt.where(Listing.price >= min_price)
