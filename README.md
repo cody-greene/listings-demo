@@ -39,16 +39,30 @@ uv run alembic upgrade head
 uv run python -m scripts.seed_db
 ```
 
-## API
+## API (mounted under `/api`)
 
 ```bash
 uv run uvicorn app.main:app --reload
 ```
 
-- `GET /listings` — fetch listings with optional filters:
+- `GET /api/listings` — fetch listings with optional filters:
   - `minPrice`, `maxPrice` (USD), `minBedrooms`, `city` (exact match), `q` (free-text keyword matched against `description`, case-insensitive).
   - Pagination: `count` (default 5, ≥ 1) and `page` (zero-based, default 0); results are ordered by most recent `listedDate` first (ties broken by insertion) for stable pages.
   - `targetBudget` (USD, > 0) — a soft ranking signal, not a filter: no results are excluded, but rows are reordered by relevance, scoring budget fit (80%) — closeness of `price` to `targetBudget` — plus recency (20%) — how recent `listedDate` is relative to the newest and oldest listings. Ordered most recent first again when `targetBudget` is omitted.
+  - `state` (exact match) and `zip` (exact match).
   - Response is a page envelope: `{"items": [...], "total": N, "page": P}` where `total` is the number of listings matching the filters (independent of pagination) and `page` echoes the requested page index.
 
-Example: `GET /listings?city=Springfield&minPrice=450000&minBedrooms=2&q=fenced&page=1`
+Example: `GET /api/listings?city=Springfield&minPrice=450000&minBedrooms=2&q=fenced&page=1`
+
+## Frontend
+
+`frontend/` is a minimal [React](https://react.dev/) + [react-redux](https://react-redux.js.org/) app built with [Vite](https://vite.dev/): Target Budget, min/max price, and City/State/ZIP filters, plus a paginated results list. Results are kept in a redux store and fetched with `createAsyncThunk` against `/api/listings` (the Vite dev server proxies `/api` to the API). Nothing renders in the results section until the first search.
+
+```bash
+cd frontend
+npm install
+npm run dev      # http://localhost:5173, requires the API running on :8000
+npm run build    # outputs frontend/dist
+```
+
+`frontend/dist` is build output and gitignored. After `npm run build`, the API serves the built app at `/` — `app/main.py` mounts `frontend/dist` as static files when it exists, so one `uv run uvicorn app.main:app` serves both the app and the API.

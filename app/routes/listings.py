@@ -32,6 +32,8 @@ def list_listings(
     max_price: float | None = Query(default=None, alias="maxPrice", ge=0),
     min_bedrooms: int | None = Query(default=None, alias="minBedrooms", ge=0),
     city: str | None = Query(default=None),
+    state: str | None = Query(default=None),
+    zip_code: str | None = Query(default=None, alias="zip"),
     keyword: str | None = Query(default=None, alias="q", min_length=1),
     target_budget: float | None = Query(default=None, alias="targetBudget", gt=0),
     count: int = Query(default=5, ge=1),
@@ -53,6 +55,10 @@ def list_listings(
         stmt = stmt.where(Listing.bedrooms >= min_bedrooms)
     if city is not None:
         stmt = stmt.where(Listing.city == city)
+    if state is not None:
+        stmt = stmt.where(Listing.state == state)
+    if zip_code is not None:
+        stmt = stmt.where(Listing.zip == zip_code)
     if keyword is not None:
         stmt = stmt.where(Listing.description.ilike(f"%{keyword}%"))
 
