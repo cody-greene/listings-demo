@@ -1,5 +1,6 @@
 import json
 from collections.abc import Generator
+from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
@@ -192,3 +193,98 @@ def test_pagination_count_and_page_validation(client):
     assert client.get("/listings", params={"count": 0}).status_code == 422
     assert client.get("/listings", params={"count": -1}).status_code == 422
     assert client.get("/listings", params={"page": -1}).status_code == 422
+
+
+BUDGET_WEIGHT = 0.8
+RECENCY_WEIGHT = 0.2
+
+
+def expected_relevance_order(budget: int) -> list[dict]:
+    julians = [
+        (date.fromisoformat(r["listedDate"]) - date(1858, 11, 17)).days + 0.5
+        for r in SEEDED
+    ]
+    newest = max(julians)
+    oldest = min(julians)
+    span = newest - oldest
+
+    def score(row, julian):
+        budget_fit = max(0.0, 1.0 - abs(row["price"] - budget) / budget)
+        recency = 1.0 if span == 0 else (julian - oldest) / span
+        return BUDGET_WEIGHT * budget_fit + RECENCY_WEIGHT * recency
+
+    return [
+        row
+        for row, _ in sorted(
+            zip(SEEDED, julians, strict=True),
+            key=lambda pair: (-score(*pair), SEEDED.index(pair[0])),
+        )
+    ]
+
+
+def test_target_budget_ranks_by_relevance(client):
+    res = client.get("/listings", params={"targetBudget": 450000, **ALL})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["total"] == len(SEEDED)
+    expected = [(row["source"], row["id"]) for row in expected_relevance_order(450000)]
+    assert [(row["source"], row["id"]) for row in body["items"]] == expected
+
+
+def test_target_budget_is_a_soft_signal_not_a_filter(client):
+    res = client.get("/listings", params={"targetBudget": 100000, **ALL})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["total"] == len(SEEDED)
+    assert len(body["items"]) == len(SEEDED)
+
+
+def test_budget_fit_dominates_recency_at_80_20(client):
+    budget = 450000
+    at_budget = min(SEEDED, key=lambda r: (abs(r["price"] - budget), SEEDED.index(r)))
+    cheapest = min(SEEDED, key=lambda r: (r["price"], SEEDED.index(r)))
+    res = client.get("/listings", params={"targetBudget": budget, **ALL})
+    ranked = res.json()["items"]
+
+    def rank(row: dict) -> int:
+        return next(i for i, item in enumerate(ranked) if item["id"] == row["id"])
+
+    assert rank(at_budget) < rank(cheapest)
+
+
+def test_target_budget_pagination_pages_are_stable(client):
+    pages = [
+        client.get(
+            "/listings", params={"targetBudget": 500000, "count": 4, "page": num}
+        ).json()
+        for num in (0, 1, 2)
+    ]
+    assert [len(page["items"]) for page in pages] == [4, 4, 4]
+    ids = [row["source"] + row["id"] for page in pages for row in page["items"]]
+    assert len(ids) == len(set(ids)) == len(SEEDED)
+    expected = [r["source"] + r["id"] for r in expected_relevance_order(500000)]
+    assert ids == expected
+
+
+def test_target_budget_combines_with_other_filters(client):
+    springfield = [r for r in SEEDED if r["city"] == "Springfield"]
+    res = client.get(
+        "/listings", params={"targetBudget": 500000, "city": "Springfield", **ALL}
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["total"] == len(springfield)
+    assert all(row["city"] == "Springfield" for row in body["items"])
+
+
+def test_without_target_budget_default_order_is_unchanged(client):
+    res = client.get("/listings", params=ALL)
+    body = res.json()
+    assert [(row["source"], row["id"]) for row in body["items"]] == [
+        (r["source"], r["id"]) for r in SEEDED
+    ]
+
+
+def test_target_budget_validation(client):
+    assert client.get("/listings", params={"targetBudget": 0}).status_code == 422
+    assert client.get("/listings", params={"targetBudget": -1}).status_code == 422

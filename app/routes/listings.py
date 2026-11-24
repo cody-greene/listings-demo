@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.deps import get_db
@@ -7,6 +7,23 @@ from app.models import Listing
 from app.schemas import ListingPage
 
 router = APIRouter(tags=["listings"])
+
+BUDGET_WEIGHT = 0.8
+RECENCY_WEIGHT = 0.2
+
+
+def relevance_order(target_budget: float):
+    budget_fit = func.max(
+        0.0, 1.0 - func.abs(Listing.price - target_budget) / target_budget
+    )
+    newest = select(func.max(func.julianday(Listing.listed_date))).scalar_subquery()
+    oldest = select(func.min(func.julianday(Listing.listed_date))).scalar_subquery()
+    span = newest - oldest
+    recency = case(
+        (span == 0, 1.0),
+        else_=(func.julianday(Listing.listed_date) - oldest) / span,
+    )
+    return (BUDGET_WEIGHT * budget_fit + RECENCY_WEIGHT * recency).desc(), Listing.pk
 
 
 @router.get("/listings", response_model=ListingPage)
@@ -16,11 +33,13 @@ def list_listings(
     min_bedrooms: int | None = Query(default=None, alias="minBedrooms", ge=0),
     city: str | None = Query(default=None),
     keyword: str | None = Query(default=None, alias="q", min_length=1),
+    target_budget: float | None = Query(default=None, alias="targetBudget", gt=0),
     count: int = Query(default=5, ge=1),
     page: int = Query(default=0, ge=0),
     session: Session = Depends(get_db),
 ):
-    stmt = select(Listing).order_by(Listing.pk)
+    order_by = relevance_order(target_budget) if target_budget else (Listing.pk,)
+    stmt = select(Listing).order_by(*order_by)
     if min_price is not None:
         stmt = stmt.where(Listing.price >= min_price)
     if max_price is not None:
