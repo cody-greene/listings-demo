@@ -84,35 +84,40 @@ function Results() {
   );
 
   if (status === "idle") return null;
-  if (status === "loading") return <p>Loading&hellip;</p>;
-  if (status === "failed") return <p>{error}</p>;
+  if (status === "loading") return <p>Loading...</p>;
+  if (status === "failed") return <p>ERROR: {error}</p>;
 
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const atFirst = page === 0;
   const atLast = page >= pages - 1;
+
+  const pageNavigation = <>
+      <button
+        disabled={atFirst}
+        onClick={() => dispatch(fetchListings({ filters: lastFilters, page: page - 1 }))}
+      >
+        Previous Page
+      </button>{" "}
+      <button
+        disabled={atLast}
+        onClick={() => dispatch(fetchListings({ filters: lastFilters, page: page + 1 }))}
+      >
+        Next Page
+      </button>
+  </>
 
   return (
     <section>
       <p>
         {total} result{total === 1 ? "" : "s"} &mdash; page {page + 1} of {pages}
       </p>
+      {pageNavigation}
       <ul>
         {items.map((listing) => (
           <ListingCard key={`${listing.source}-${listing.id}`} listing={listing} />
         ))}
       </ul>
-      <button
-        disabled={atFirst}
-        onClick={() => dispatch(fetchListings({ filters: lastFilters, page: page - 1 }))}
-      >
-        Previous
-      </button>{" "}
-      <button
-        disabled={atLast}
-        onClick={() => dispatch(fetchListings({ filters: lastFilters, page: page + 1 }))}
-      >
-        Next
-      </button>
+      {pageNavigation}
     </section>
   );
 }
