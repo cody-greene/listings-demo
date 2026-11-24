@@ -42,6 +42,31 @@ function PriceFilter({ minPrice, maxPrice, onMin, onMax }) {
   );
 }
 
+function BedsBathsFilter({ minBeds, minBaths, onMinBeds, onMinBaths }) {
+  return (
+    <div>
+      <label>
+        Min Beds:{" "}
+        <input
+          type="text"
+          inputMode="numeric"
+          value={minBeds}
+          onChange={(e) => onMinBeds(e.target.value)}
+        />
+      </label>{" "}
+      <label>
+        Min Baths:{" "}
+        <input
+          type="text"
+          inputMode="numeric"
+          value={minBaths}
+          onChange={(e) => onMinBaths(e.target.value)}
+        />
+      </label>
+    </div>
+  );
+}
+
 function LocationFilter({ city, state, zip, onCity, onState, onZip }) {
   return (
     <div>
@@ -127,11 +152,13 @@ export default function App() {
   const [targetBudget, setTargetBudget] = useState("");
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
+  const [minBeds, setMinBeds] = useState("");
+  const [minBaths, setMinBaths] = useState("");
   const [city, setCity] = useState("");
   const [state, setState] = useState("");
   const [zip, setZip] = useState("");
 
-  const filters = { targetBudget, minPrice, maxPrice, city, state, zip };
+  const filters = { targetBudget, minPrice, maxPrice, minBeds, minBaths, city, state, zip };
 
   return (
     <main>
@@ -144,6 +171,12 @@ export default function App() {
       >
         <BudgetFilter value={targetBudget} onChange={setTargetBudget} />
         <PriceFilter minPrice={minPrice} maxPrice={maxPrice} onMin={setMinPrice} onMax={setMaxPrice} />
+        <BedsBathsFilter
+          minBeds={minBeds}
+          minBaths={minBaths}
+          onMinBeds={setMinBeds}
+          onMinBaths={setMinBaths}
+        />
         <LocationFilter
           city={city}
           state={state}
