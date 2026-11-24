@@ -25,10 +25,10 @@ uv run pytest
 
 ## Migrations
 
-`migrations/migrate.py` creates the schema from the SQLAlchemy model metadata. It is idempotent and safe to run repeatedly.
+Migrations are managed with [Alembic](https://alembic.sqlalchemy.org/), generated from the SQLAlchemy model metadata. `migrations/versions/0001_create_listings.py` creates the `listings` table. `DATABASE_URL` overrides the connection URL from `alembic.ini`.
 
 ```bash
-uv run python -m migrations.migrate
+uv run alembic upgrade head
 ```
 
 ## Seed data
