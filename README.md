@@ -33,7 +33,7 @@ uv run alembic upgrade head
 
 ## Seed data
 
-`seed/sample_listings.json` holds the MLS feed samples and `scripts/seed_db.py` loads them into the database. Rows are matched on `(source, id)`: existing records are updated in place, the rest are inserted.
+`seed/sample_listings.json` holds the MLS feed samples and `scripts/seed_db.py` loads them into the database. Rows are matched on `(source, id)`: existing records are updated in place, the rest are inserted. Records that share the same `(latitude, longitude)` are treated as duplicates of one property, and only the lowest-priced one is seeded.
 
 ```bash
 uv run python -m scripts.seed_db

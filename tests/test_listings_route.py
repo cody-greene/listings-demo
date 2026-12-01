@@ -10,7 +10,7 @@ from sqlalchemy.pool import StaticPool
 from app.db import Base, make_session
 from app.deps import get_db
 from app.main import app
-from scripts.seed_db import DEFAULT_SEED_FILE, seed
+from scripts.seed_db import DEFAULT_SEED_FILE, dedupe_records, seed
 
 
 @pytest.fixture()
@@ -40,7 +40,9 @@ def client() -> Generator[TestClient]:
         engine.dispose()
 
 
-SEEDED: list[dict] = json.loads(DEFAULT_SEED_FILE.read_text(encoding="utf-8"))
+SEEDED: list[dict] = dedupe_records(
+    json.loads(DEFAULT_SEED_FILE.read_text(encoding="utf-8"))
+)
 
 ALL = {"count": len(SEEDED) + 10}
 
@@ -172,16 +174,16 @@ def test_pagination_pages_disjoint_and_cover_all(client):
         for num in (0, 1, 2, 3)
     ]
     assert [page["page"] for page in pages] == [0, 1, 2, 3]
-    assert [len(page["items"]) for page in pages] == [5, 5, 2, 0]
+    assert [len(page["items"]) for page in pages] == [5, 3, 0, 0]
     ids = {row["source"] + row["id"] for page in pages for row in page["items"]}
     assert ids == {r["source"] + r["id"] for r in SEEDED}
 
 
 def test_pagination_page_selects_page_count_items(client):
-    res = client.get("/api/listings", params={"count": 3, "page": 3})
+    res = client.get("/api/listings", params={"count": 3, "page": 1})
     assert res.status_code == 200
     body = res.json()
-    assert body["page"] == 3
+    assert body["page"] == 1
     assert len(body["items"]) == 3
 
 
@@ -208,10 +210,10 @@ def test_pagination_pages_are_stable(client):
 
 def test_pagination_combines_with_filters(client):
     expected_count = sum(1 for r in SEEDED if r["city"] == "Springfield")
-    res = client.get("/api/listings", params={"city": "Springfield", "count": 2, "page": 1})
+    res = client.get("/api/listings", params={"city": "Springfield", "count": 1, "page": 1})
     assert res.status_code == 200
     body = res.json()
-    assert len(body["items"]) == min(2, expected_count - 1)
+    assert len(body["items"]) == min(1, expected_count - 1)
     assert body["total"] == expected_count
     assert body["page"] == 1
 
@@ -286,7 +288,7 @@ def test_target_budget_pagination_pages_are_stable(client):
         ).json()
         for num in (0, 1, 2)
     ]
-    assert [len(page["items"]) for page in pages] == [4, 4, 4]
+    assert [len(page["items"]) for page in pages] == [4, 4, 0]
     ids = [row["source"] + row["id"] for page in pages for row in page["items"]]
     assert len(ids) == len(set(ids)) == len(SEEDED)
     expected = [r["source"] + r["id"] for r in expected_relevance_order(500000)]

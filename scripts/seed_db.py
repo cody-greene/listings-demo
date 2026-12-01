@@ -4,6 +4,10 @@ Run with: uv run python -m scripts.seed_db [--database URL] [--file PATH]
 
 Existing records are matched on (source, id): rows already present are
 updated in place, the rest are inserted.
+
+Records sharing the same (latitude, longitude) are treated as duplicates
+of one property; only the lowest-priced record for each coordinate is
+seeded.
 """
 
 import argparse
@@ -40,8 +44,19 @@ def _to_kwargs(record: dict) -> dict:
     }
 
 
+def dedupe_records(records: list[dict]) -> list[dict]:
+    """Keep one record per (latitude, longitude): the lowest-priced one."""
+    keep: dict[tuple[float, float], dict] = {}
+    for record in records:
+        key = (record["latitude"], record["longitude"])
+        current = keep.get(key)
+        if current is None or record["price"] < current["price"]:
+            keep[key] = record
+    return list(keep.values())
+
+
 def seed(session: Session, path: Path = DEFAULT_SEED_FILE) -> int:
-    records = json.loads(Path(path).read_text(encoding="utf-8"))
+    records = dedupe_records(json.loads(Path(path).read_text(encoding="utf-8")))
     for record in records:
         kwargs = _to_kwargs(record)
         existing = session.execute(
